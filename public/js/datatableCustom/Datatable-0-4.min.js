@@ -800,11 +800,15 @@ async function dataTableCreate(options) {
             ? options.select === 'multi'
                 ? {
                     style: 'multi',
-                    selector: 'td:not(.exclude-selection)'
+                    selector: 'td:not(.exclude-selection)',
+                    // klik di luar / sel input jangan auto-deselect (biar nominal bisa diedit)
+                    blurable: false,
+                    toggleable: true,
                 }
                 : {
                     style: 'single',
                     selector: 'td:not(.exclude-selection)',
+                    blurable: false,
                 }
             : false,
         columnDefs: [

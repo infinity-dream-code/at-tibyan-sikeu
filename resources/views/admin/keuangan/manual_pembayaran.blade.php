@@ -202,7 +202,7 @@
     <script src="{{asset('main/libs/datatables-bs5/datatables-bootstrap5.js')}}"></script>
     <script src="{{asset('main/libs/bootstrap-datepicker/bootstrap-datepicker.js')}}"></script>
     <script src="{{asset('js/helper/formattedNumber.min.js')}}"></script>
-    <script src="{{asset('js/datatableCustom/Datatable-0-4.min.js')}}"></script>
+    <script src="{{asset('js/datatableCustom/Datatable-0-4.min.js')}}?v=20261215-nominal-edit"></script>
 
     <script type="module">
         import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs';
@@ -421,19 +421,21 @@
                 return input;
             };
 
-            const unlockNominal = (input, billam) => {
+            const unlockNominal = (input, billam, {resetValue = false} = {}) => {
                 input.each(function () {
                     const el = this;
+                    const wasDisabled = el.disabled || el.hasAttribute('disabled');
                     el.disabled = false;
                     el.readOnly = false;
                     el.removeAttribute('disabled');
                     el.removeAttribute('readonly');
-                    // jangan set min=BILLAM — saat mengetik nilai sementara < tagihan
-                    // lalu di-snap balik oleh formattedNumber (terasa “tidak bisa diedit”)
                     el.removeAttribute('min');
                     el.setAttribute('max', String(billam));
                     el.required = true;
-                    el.value = Number(billam).toLocaleString('id-ID');
+                    // hanya isi default saat baru di-unlock; jangan timpa ketikan user
+                    if (resetValue || wasDisabled || !el.value) {
+                        el.value = Number(billam).toLocaleString('id-ID');
+                    }
                 });
             };
 
@@ -441,7 +443,6 @@
                 input.each(function () {
                     const el = this;
                     el.value = '';
-                    // disabled agar tidak ikut form serialize saat baris tidak dipilih
                     el.disabled = true;
                     el.readOnly = false;
                     el.required = false;
@@ -482,39 +483,37 @@
                 $('#total_bayar').attr('max', totalTagihan);
             };
 
-            // Bind SEBELUM getDT supaya tidak kelewat event init
-            $(`#${dtOptions.tableId}`)
-                .on('select.dt deselect.dt', function (e, dt, type) {
-                    if (type === 'row') {
-                        updateSelectedRows();
-                    }
-                })
-                .on('draw.dt', function () {
+            // Hanya select/deselect — JANGAN draw.dt (itu yang bikin balik abu-abu saat klik)
+            $(`#${dtOptions.tableId}`).on('select.dt deselect.dt', function (e, dt, type) {
+                if (type === 'row') {
                     updateSelectedRows();
-                });
+                }
+            });
 
             $(document).on('change', `#${dtOptions.tableId} .dt-checkboxes, #${dtOptions.tableId} .select-all`, function () {
                 setTimeout(updateSelectedRows, 0);
             });
 
-            // Klik sel Nominal (bukan input disabled): select row + unlock edit
-            $(document).on('mousedown', `#${dtOptions.tableId} td.exclude-selection`, function (e) {
-                e.preventDefault();
-                e.stopPropagation();
+            // Klik sel nominal: centang row + unlock, tanpa preventDefault (biar tetap bisa ketik)
+            $(document).on('click', `#${dtOptions.tableId} td.exclude-selection`, function (e) {
                 const $table = $(`#${dtOptions.tableId}`);
                 if (!$table.length || !$.fn.DataTable.isDataTable($table)) return;
                 const table = $table.DataTable();
                 const $row = $(this).closest('tr');
                 const row = table.row($row);
                 if (!row.any()) return;
-                if (!$row.hasClass('selected')) {
-                    row.select();
-                }
+
+                const input = getNominalInput($row);
                 const data = row.data() || {};
                 const billam = Number(data['BILLAM'] ?? 0);
-                const input = getNominalInput($row);
-                unlockNominal(input, billam);
-                setTimeout(() => input.trigger('focus').select(), 0);
+
+                if (!$row.hasClass('selected')) {
+                    row.select();
+                    unlockNominal(input, billam, {resetValue: true});
+                } else {
+                    // sudah terpilih: pastikan tetap editable, jangan reset nilai
+                    unlockNominal(input, billam, {resetValue: false});
+                }
             });
 
             if (dtOptions.dataUrl && dtOptions.columnUrl) {
