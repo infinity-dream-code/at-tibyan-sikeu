@@ -202,7 +202,7 @@
     <script src="{{asset('main/libs/datatables-bs5/datatables-bootstrap5.js')}}"></script>
     <script src="{{asset('main/libs/bootstrap-datepicker/bootstrap-datepicker.js')}}"></script>
     <script src="{{asset('js/helper/formattedNumber.min.js')}}"></script>
-    <script src="{{asset('js/datatableCustom/Datatable-0-4.min.js')}}?v=20261215-nominal-edit"></script>
+    <script src="{{asset('js/datatableCustom/Datatable-0-4.min.js')}}?v=20261215-nominal-v3"></script>
 
     <script type="module">
         import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs';
@@ -281,26 +281,25 @@
                 });
             }
 
+            const getNominalInput = ($row) => {
+                let input = $row.find('input.js-nominal-bayar');
+                if (!input.length) input = $row.find('td.exclude-selection input.formattedNumber');
+                if (!input.length) input = $row.find('td:last-child input');
+                return input;
+            };
+
+            const parseNominal = (val) => {
+                const n = parseInt(String(val ?? '').replace(/\./g, ''), 10);
+                return Number.isFinite(n) ? n : 0;
+            };
+
             formClass.on('submit', function (e) {
                 e.preventDefault()
                 loadingAlert();
                 let url = '{{route('admin.keuangan.manual-pembayaran.store')}}';
                 let tipe = 'POST';
                 const formId = $(this).attr('id');
-                let data = $(this).serialize();
 
-                // console.log(url);
-                let ajaxOptions = {
-                    url: url,
-                    type: tipe,
-                    data: data,
-                    datatype: 'json',
-                    headers: {
-                        'X-CSRF-TOKEN': csrfToken,
-                    },
-                }
-
-                // console.log(ajaxOptions)
                 try {
                     const table = $(`#${dtOptions.tableId}`).DataTable();
 
@@ -314,6 +313,39 @@
                         warningAlert('Silahkan pilih tagihan yang akan dibayar');
                         return;
                     }
+
+                    // Kirim hanya baris tercentang (nominal selalu editable di semua row)
+                    const posts = [];
+                    const nominals = [];
+                    selectedIndexes.forEach((rowIndex) => {
+                        const rowData = table.row(rowIndex).data() || {};
+                        const $row = $(table.row(rowIndex).node());
+                        const postId = rowData.item_id ?? $row.find('input.dt-checkboxes').val();
+                        const nominalVal = getNominalInput($row).val() || Number(rowData.BILLAM ?? 0).toLocaleString('id-ID');
+                        posts.push(postId);
+                        nominals.push(nominalVal);
+                    });
+                    const payload = {
+                        _token: csrfToken,
+                        siswa: Siswa,
+                        tanggal: $('#tanggal').val(),
+                        bank: $('#bank').val(),
+                        tagihan: {
+                            post: posts,
+                            nominal_bayar: nominals,
+                        },
+                    };
+
+                    let ajaxOptions = {
+                        url: url,
+                        type: tipe,
+                        data: payload,
+                        datatype: 'json',
+                        headers: {
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                    };
+
                     clearErrorMessages(formId)
                     $.ajax(ajaxOptions).done(function (responses) {
                         const thisForm = document.getElementById(formId);
@@ -413,46 +445,7 @@
                 }
             });
 
-            const getNominalInput = ($row) => {
-                let input = $row.find('input.js-nominal-bayar');
-                if (!input.length) input = $row.find('input.formattedNumber');
-                if (!input.length) input = $row.find('td.exclude-selection input');
-                if (!input.length) input = $row.find('td:last-child input');
-                return input;
-            };
-
-            const unlockNominal = (input, billam, {resetValue = false} = {}) => {
-                input.each(function () {
-                    const el = this;
-                    const wasDisabled = el.disabled || el.hasAttribute('disabled');
-                    el.disabled = false;
-                    el.readOnly = false;
-                    el.removeAttribute('disabled');
-                    el.removeAttribute('readonly');
-                    el.removeAttribute('min');
-                    el.setAttribute('max', String(billam));
-                    el.required = true;
-                    // hanya isi default saat baru di-unlock; jangan timpa ketikan user
-                    if (resetValue || wasDisabled || !el.value) {
-                        el.value = Number(billam).toLocaleString('id-ID');
-                    }
-                });
-            };
-
-            const lockNominal = (input) => {
-                input.each(function () {
-                    const el = this;
-                    el.value = '';
-                    el.disabled = true;
-                    el.readOnly = false;
-                    el.required = false;
-                    el.setAttribute('disabled', 'disabled');
-                    el.removeAttribute('readonly');
-                    el.removeAttribute('required');
-                    el.removeAttribute('title');
-                });
-            };
-
+            // Hanya hitung total — Nominal Bayar selalu bisa diketik (tidak di-disable)
             const updateSelectedRows = () => {
                 const $table = $(`#${dtOptions.tableId}`);
                 if (!$table.length || !$.fn.DataTable.isDataTable($table)) {
@@ -460,60 +453,40 @@
                 }
                 const table = $table.DataTable();
                 const selectedIndexes = table.rows({selected: true}).indexes().toArray();
-                const deselectedIndexes = table.rows({selected: false}).indexes().toArray();
 
                 let totalTagihan = 0;
                 selectedIndexes.forEach((rowIndex) => {
-                    const selectedData = table.row(rowIndex).data() || {};
                     const $row = $(table.row(rowIndex).node());
                     const input = getNominalInput($row);
+                    const selectedData = table.row(rowIndex).data() || {};
                     const billam = Number(selectedData['BILLAM'] ?? 0);
-                    totalTagihan += billam;
                     if (input.length) {
-                        unlockNominal(input, billam);
+                        input.prop('disabled', false).removeAttr('disabled').prop('readonly', false).removeAttr('readonly');
+                        if (!input.val()) {
+                            input.val(billam.toLocaleString('id-ID'));
+                        }
+                        totalTagihan += parseNominal(input.val()) || billam;
+                    } else {
+                        totalTagihan += billam;
                     }
-                });
-
-                deselectedIndexes.forEach((rowIndex) => {
-                    const $row = $(table.row(rowIndex).node());
-                    lockNominal(getNominalInput($row));
                 });
 
                 $('input[name=total_tagihan]').val(totalTagihan ? totalTagihan.toLocaleString('id-ID') : 0);
                 $('#total_bayar').attr('max', totalTagihan);
             };
 
-            // Hanya select/deselect — JANGAN draw.dt (itu yang bikin balik abu-abu saat klik)
             $(`#${dtOptions.tableId}`).on('select.dt deselect.dt', function (e, dt, type) {
                 if (type === 'row') {
                     updateSelectedRows();
                 }
             });
 
-            $(document).on('change', `#${dtOptions.tableId} .dt-checkboxes, #${dtOptions.tableId} .select-all`, function () {
-                setTimeout(updateSelectedRows, 0);
+            $(document).on('change input', `#${dtOptions.tableId} input.js-nominal-bayar`, function () {
+                updateSelectedRows();
             });
 
-            // Klik sel nominal: centang row + unlock, tanpa preventDefault (biar tetap bisa ketik)
-            $(document).on('click', `#${dtOptions.tableId} td.exclude-selection`, function (e) {
-                const $table = $(`#${dtOptions.tableId}`);
-                if (!$table.length || !$.fn.DataTable.isDataTable($table)) return;
-                const table = $table.DataTable();
-                const $row = $(this).closest('tr');
-                const row = table.row($row);
-                if (!row.any()) return;
-
-                const input = getNominalInput($row);
-                const data = row.data() || {};
-                const billam = Number(data['BILLAM'] ?? 0);
-
-                if (!$row.hasClass('selected')) {
-                    row.select();
-                    unlockNominal(input, billam, {resetValue: true});
-                } else {
-                    // sudah terpilih: pastikan tetap editable, jangan reset nilai
-                    unlockNominal(input, billam, {resetValue: false});
-                }
+            $(document).on('change', `#${dtOptions.tableId} .dt-checkboxes, #${dtOptions.tableId} .select-all`, function () {
+                setTimeout(updateSelectedRows, 0);
             });
 
             if (dtOptions.dataUrl && dtOptions.columnUrl) {

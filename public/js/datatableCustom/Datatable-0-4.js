@@ -1310,14 +1310,14 @@ async function getDT(options) {
 
                                         let attributes = [
                                             `type="${column.inputType ?? 'text'}"`,
-                                            `placeholder="${column.inputPlaceholder ?? $column.name}"`,
+                                            `placeholder="${column.inputPlaceholder ?? column.name}"`,
                                             `name="${column.inputName ?? `input[${column.name}]`}"`,
                                             `class="${column.inputClass ?? 'form-control'}"`,
                                         ];
 
-                                        const nameLength = column.inputPlaceholder ?? $column.name;
+                                        const nameLength = column.inputPlaceholder ?? column.name ?? '';
 
-                                        if (nameLength.length > 0) {
+                                        if (String(nameLength).length > 0) {
                                             attributes.push(`style="width: 218.938px;"`)
                                         }
 
@@ -1335,6 +1335,16 @@ async function getDT(options) {
 
                                         if (Number.isInteger(column.inputMax)) {
                                             attributes.push(`max="${column.inputMax}"`);
+                                        }
+
+                                        // isi value dari data kolom (mis. BILLAM → Nominal Bayar)
+                                        const rawVal = data ?? row?.[column.data] ?? '';
+                                        const numVal = Number(String(rawVal).replace(/[^\d.-]/g, ''));
+                                        if (Number.isFinite(numVal) && String(rawVal) !== '') {
+                                            attributes.push(`value="${numVal.toLocaleString('id-ID')}"`);
+                                            if (!Number.isInteger(column.inputMax)) {
+                                                attributes.push(`max="${numVal}"`);
+                                            }
                                         }
 
                                         return `<input ${attributes.join(' ')}>`;
