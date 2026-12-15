@@ -220,10 +220,16 @@ class BuatTagihanController extends Controller
     public function getMasterHarga(Request $request)
     {
         $data = [];
-        $thn_aka = $request->thn_aka != 'all' ? $request->thn_aka ?? null : null;
+        $thn_aka = $request->thn_aka != 'all' ? trim((string) ($request->thn_aka ?? '')) : '';
+        $thn_aka = $thn_aka === '' ? null : $thn_aka;
+        // Ikut SIKEU lama: Master Harga by tahun angkatan saja (kelas opsional, default tidak dipakai).
         $kelas = $request->kelas != 'all' ? $request->kelas ?? null : null;
+        if ($kelas === '' || $kelas === null) {
+            $kelas = null;
+        }
 
         $select = [
+            'u_daftar_harga.urut',
             'u_daftar_harga.thn_masuk as tahun_masuk',
             'u_daftar_harga.KodeAkun as kode_akun',
             'u_akun.NamaAkun as nama_akun',
@@ -231,11 +237,16 @@ class BuatTagihanController extends Controller
         ];
 
         if ($thn_aka) {
-            $data = u_akun::orderBy('u_akun.KodeAkun', 'asc')
+            $normalized = str_replace([' ', '-'], ['', '/'], $thn_aka);
+
+            $data = u_akun::query()
                 ->join('u_daftar_harga', 'u_daftar_harga.KodeAkun', '=', 'u_akun.KodeAkun')
-                ->when($thn_aka, function ($query, $thn_aka) {
-                    return $query->where('u_daftar_harga.thn_masuk', 'like', $thn_aka);
-                })->when($kelas, function ($query, $kelas) {
+                ->whereNotNull('u_daftar_harga.KodeAkun')
+                ->whereRaw(
+                    'REPLACE(REPLACE(TRIM(u_daftar_harga.thn_masuk), " ", ""), "-", "/") LIKE ?',
+                    ['%' . $normalized . '%']
+                )
+                ->when($kelas, function ($query, $kelas) {
                     return $query->where(function ($q) use ($kelas) {
                         $q->where('u_daftar_harga.kode_prod', 'like', $kelas)
                             ->orWhereNull('u_daftar_harga.kode_prod')
@@ -244,16 +255,14 @@ class BuatTagihanController extends Controller
                 })
                 ->select($select)
                 ->orderBy('u_daftar_harga.KodeAkun', 'asc')
-                ->whereNotNull('u_daftar_harga.KodeAkun')
+                ->orderBy('u_daftar_harga.nominal', 'asc')
                 ->get()
                 ->toArray();
         }
 
-        $response = array(
-            "data" => $data,
-        );
-
-        return response()->json($response);
+        return response()->json([
+            'data' => $data,
+        ]);
     }
 
 
@@ -299,21 +308,26 @@ class BuatTagihanController extends Controller
             ->values()
             ->all();
 
+        $normalizedAngkatan = str_replace([' ', '-'], ['', '/'], trim((string) $tahun_angkatan));
         $tagihans = u_daftar_harga::leftJoin('u_akun', 'u_akun.KodeAkun', '=', 'u_daftar_harga.KodeAkun')
             ->whereIn('u_daftar_harga.KodeAkun', $kodeAkunList)
-            ->when($tahun_angkatan, function ($query, $tahun_angkatan) {
-                return $query->where('u_daftar_harga.thn_masuk', 'like', $tahun_angkatan);
-            })->when($kelas, function ($query, $kelas) {
-                return $query->where(function ($q) use ($kelas) {
-                    $q->orwhere('u_daftar_harga.kode_prod', 'like', $kelas)
-                        ->orWhereNull('u_daftar_harga.kode_prod')
-                        ->orWhere('u_daftar_harga.kode_prod', '=', '');
-                });
-            })->select('u_daftar_harga.KodeAkun', 'u_akun.NamaAkun')
-            ->get();
+            ->whereRaw(
+                'REPLACE(REPLACE(TRIM(u_daftar_harga.thn_masuk), " ", ""), "-", "/") LIKE ?',
+                ['%' . $normalizedAngkatan . '%']
+            )
+            ->select('u_daftar_harga.KodeAkun', 'u_akun.NamaAkun')
+            ->get()
+            ->unique('KodeAkun')
+            ->values();
 
-        if ($tagihans->isEmpty()) return response()->json(['message' => 'Tagihan tidak ditemukan 1'], 422);
-        if (count($request->input('tagihan')) != $tagihans->count()) return response()->json(['message' => 'Jumlah tagihan yang dipilih tidak sesuai dengan jumlah data, silahkan muat ulang halaman!'], 422);
+        if ($tagihans->isEmpty()) {
+            return response()->json(['message' => 'Tagihan tidak ditemukan di Master Harga untuk angkatan ini'], 422);
+        }
+        $foundKodes = $tagihans->pluck('KodeAkun')->map(fn ($v) => (string) $v)->all();
+        $missing = collect($kodeAkunList)->map(fn ($v) => (string) $v)->diff($foundKodes);
+        if ($missing->isNotEmpty()) {
+            return response()->json(['message' => 'Sebagian post tidak ditemukan di Master Harga, silahkan muat ulang halaman!'], 422);
+        }
 
         $billNm = trim((string) $request->nama_tagihan);
         if (!mst_tagihan::where('tagihan', $billNm)->exists()) {

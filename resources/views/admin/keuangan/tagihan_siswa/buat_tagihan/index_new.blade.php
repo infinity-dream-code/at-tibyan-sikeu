@@ -508,7 +508,7 @@
                 ],
                 language: {
                     ...languageData,
-                    emptyTable: "Tidak ada Beban Post untuk angkatan/kelas ini. Cek Master Data → Beban Post."
+                    emptyTable: "Tidak ada Master Harga untuk angkatan ini. Cek Master Data → Beban Post."
                 },
 
                 paging: true,
@@ -689,27 +689,23 @@
                     return;
                 }
 
-                // Cari by NIS/Nama: ambil siswa dulu, lalu Beban Post mengikuti kelas siswa (jika ada).
+                // Ikut SIKEU lama: Master Harga hanya by Tahun Angkatan (tidak difilter kelas).
                 if (cariSiswa) {
                     try {
                         const response = await getSiswa(angkatan, null, kelas, cariSiswa, true);
-                        const rows = response?.data || [];
-                        const first = rows[0] || null;
-                        const kelasForPost = first?.CODE03 || kelas || null;
-
+                        const first = (response?.data || [])[0] || null;
                         if (first?.CODE03) {
                             $('#kelas').val(first.CODE03).trigger('change');
                         }
-
-                        await getMasterHarga(angkatan, kelasForPost);
                     } catch (err) {
-                        // error sudah di-handle di getSiswa/getMasterHarga
+                        // error sudah di-handle di getSiswa
                     }
+                    await getMasterHarga(angkatan, 'all');
                     return;
                 }
 
                 getSiswa(angkatan, null, kelas || 'all', null, false);
-                getMasterHarga(angkatan, kelas || null);
+                getMasterHarga(angkatan, 'all');
             });
 
             $(document).on('keypress', '.formattedNumber', function (e) {
