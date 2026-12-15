@@ -903,7 +903,8 @@ async function dataTableCreate(options) {
             let api = this.api();
             let rows = api.rows({page: 'current'}).nodes();
 
-            const duplicateColumns = api.settings()[0].aoColumns
+            // Sumber kebenaran: options.dataColumns (bukan aoColumns yang bisa hilang custom prop)
+            const duplicateColumns = (options.dataColumns || [])
                 .map((col, idx) => ({
                     idx,
                     duplicate: col.duplicate === true,
@@ -1428,7 +1429,9 @@ async function getDT(options) {
                         }
                     }
 
-                    const isDuplicate = column.duplicate ?? true;
+                    // Default TIDAK idem (tampilkan semua isi per row).
+                    // Idem hanya jika column.duplicate === true secara eksplisit.
+                    const isDuplicate = column.duplicate === true;
                     const columnDef = {
                         data: column.data,
                         name: column.name,
