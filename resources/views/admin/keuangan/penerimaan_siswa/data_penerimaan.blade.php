@@ -200,8 +200,8 @@
                             </div>
 
                             <div class="mb-3 row">
-                                <label class="col-sm-4 col-form-label text-capitalize form-label" for="filter[bank]">
-                                    bank
+                                <label class="col-sm-4 col-form-label form-label" for="filter[bank]">
+                                    Filter Bank
                                 </label>
                                 <div class="col">
                                     <select class="form-select" id="filter[bank]" name="filter[bank]"
@@ -893,7 +893,7 @@
                 }
 
                 const tableBody = [
-                    ['No', 'NIS', 'NAMA', 'Unit', 'Kelas', 'Nama Tagihan', 'Tagihan', 'Metode', 'Tanggal Bayar', 'Tahun AKA']
+                    ['No', 'NIS', 'NAMA', 'Unit', 'Kelas', 'Nama Tagihan', 'Tagihan', 'Filter Bank', 'Tanggal Bayar', 'Tahun AKA']
                         .map(h => ({text: h, style: 'tableHeader'}))
                 ];
 
