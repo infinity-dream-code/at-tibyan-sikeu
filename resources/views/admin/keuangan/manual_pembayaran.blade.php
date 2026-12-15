@@ -413,83 +413,113 @@
                 }
             });
 
+            const getNominalInput = ($row) => {
+                let input = $row.find('input.js-nominal-bayar');
+                if (!input.length) input = $row.find('input.formattedNumber');
+                if (!input.length) input = $row.find('td.exclude-selection input');
+                if (!input.length) input = $row.find('td:last-child input');
+                return input;
+            };
+
+            const unlockNominal = (input, billam) => {
+                input.each(function () {
+                    const el = this;
+                    el.disabled = false;
+                    el.readOnly = false;
+                    el.removeAttribute('disabled');
+                    el.removeAttribute('readonly');
+                    // jangan set min=BILLAM — saat mengetik nilai sementara < tagihan
+                    // lalu di-snap balik oleh formattedNumber (terasa “tidak bisa diedit”)
+                    el.removeAttribute('min');
+                    el.setAttribute('max', String(billam));
+                    el.required = true;
+                    el.value = Number(billam).toLocaleString('id-ID');
+                });
+            };
+
+            const lockNominal = (input) => {
+                input.each(function () {
+                    const el = this;
+                    el.value = '';
+                    // disabled agar tidak ikut form serialize saat baris tidak dipilih
+                    el.disabled = true;
+                    el.readOnly = false;
+                    el.required = false;
+                    el.setAttribute('disabled', 'disabled');
+                    el.removeAttribute('readonly');
+                    el.removeAttribute('required');
+                    el.removeAttribute('title');
+                });
+            };
+
+            const updateSelectedRows = () => {
+                const $table = $(`#${dtOptions.tableId}`);
+                if (!$table.length || !$.fn.DataTable.isDataTable($table)) {
+                    return;
+                }
+                const table = $table.DataTable();
+                const selectedIndexes = table.rows({selected: true}).indexes().toArray();
+                const deselectedIndexes = table.rows({selected: false}).indexes().toArray();
+
+                let totalTagihan = 0;
+                selectedIndexes.forEach((rowIndex) => {
+                    const selectedData = table.row(rowIndex).data() || {};
+                    const $row = $(table.row(rowIndex).node());
+                    const input = getNominalInput($row);
+                    const billam = Number(selectedData['BILLAM'] ?? 0);
+                    totalTagihan += billam;
+                    if (input.length) {
+                        unlockNominal(input, billam);
+                    }
+                });
+
+                deselectedIndexes.forEach((rowIndex) => {
+                    const $row = $(table.row(rowIndex).node());
+                    lockNominal(getNominalInput($row));
+                });
+
+                $('input[name=total_tagihan]').val(totalTagihan ? totalTagihan.toLocaleString('id-ID') : 0);
+                $('#total_bayar').attr('max', totalTagihan);
+            };
+
+            // Bind SEBELUM getDT supaya tidak kelewat event init
+            $(`#${dtOptions.tableId}`)
+                .on('select.dt deselect.dt', function (e, dt, type) {
+                    if (type === 'row') {
+                        updateSelectedRows();
+                    }
+                })
+                .on('draw.dt', function () {
+                    updateSelectedRows();
+                });
+
+            $(document).on('change', `#${dtOptions.tableId} .dt-checkboxes, #${dtOptions.tableId} .select-all`, function () {
+                setTimeout(updateSelectedRows, 0);
+            });
+
+            // Klik sel Nominal (bukan input disabled): select row + unlock edit
+            $(document).on('mousedown', `#${dtOptions.tableId} td.exclude-selection`, function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                const $table = $(`#${dtOptions.tableId}`);
+                if (!$table.length || !$.fn.DataTable.isDataTable($table)) return;
+                const table = $table.DataTable();
+                const $row = $(this).closest('tr');
+                const row = table.row($row);
+                if (!row.any()) return;
+                if (!$row.hasClass('selected')) {
+                    row.select();
+                }
+                const data = row.data() || {};
+                const billam = Number(data['BILLAM'] ?? 0);
+                const input = getNominalInput($row);
+                unlockNominal(input, billam);
+                setTimeout(() => input.trigger('focus').select(), 0);
+            });
+
             if (dtOptions.dataUrl && dtOptions.columnUrl) {
                 getDT(dtOptions);
             }
-
-            $(`#${dtOptions.tableId}`).on('init.dt', function (e, settings, json) {
-                setTimeout(function () {
-                    const table = $(`#${dtOptions.tableId}`).DataTable();
-
-                    const getNominalInput = (rowIndex) => {
-                        const $row = $(table.row(rowIndex).node());
-                        let input = $row.find('input[name="tagihan[nominal_bayar][]"]');
-                        if (!input.length) {
-                            // fallback: kolom terakhir yang berisi input nominal
-                            input = $(table.cell(rowIndex, -1).node()).find('input');
-                        }
-                        return input;
-                    };
-
-                    const updateSelectedRows = () => {
-                        const selectedIndexes = table.rows({selected: true}).indexes().toArray();
-                        const deselectedIndexes = table.rows({selected: false}).indexes().toArray();
-
-                        let totalTagihan = 0;
-                        if (selectedIndexes.length === 0) {
-                            $('input[name=total_tagihan]').val(totalTagihan);
-                            $('#total_bayar').attr('max', totalTagihan);
-                        } else {
-                            $.each(selectedIndexes, function (index, rowIndex) {
-                                const selectedData = table.row(rowIndex).data();
-                                const input = getNominalInput(rowIndex);
-                                totalTagihan += selectedData['BILLAM'];
-                                $('#total_bayar').attr('max', totalTagihan);
-                                $('input[name=total_tagihan]').val(totalTagihan.toLocaleString('id-ID'));
-                                if (input.length) {
-                                    const allowCicil = selectedData['allow_cicil'] === true
-                                        || selectedData['allow_cicil'] === 1
-                                        || selectedData['allow_cicil'] === '1'
-                                        || isOpenPayment(selectedData['CODE01']);
-                                    // Nominal bisa diedit untuk 101 & 102; validasi lunas closed tetap di server
-                                    input.attr('min', allowCicil ? 0 : selectedData['BILLAM']);
-                                    input.val(selectedData['BILLAM'].toLocaleString('id-ID'));
-                                    input.attr('max', selectedData['BILLAM']);
-                                    input.prop('disabled', false).removeAttr('disabled');
-                                    input.prop('readonly', false).removeAttr('readonly');
-                                    input.prop('required', true);
-                                    if (!allowCicil) {
-                                        input.attr('title', 'Closed Payment (101): nominal harus sama dengan tagihan (lunas)');
-                                    } else {
-                                        input.removeAttr('title');
-                                    }
-                                }
-                            })
-                        }
-
-                        $.each(deselectedIndexes, function (index, rowIndex) {
-                            const input = getNominalInput(rowIndex);
-                            if (input.length) {
-                                input.val('');
-                                input.prop('disabled', true).attr('disabled', true);
-                                input.prop('readonly', false).removeAttr('readonly');
-                                input.prop('required', false).removeAttr('required');
-                                input.removeAttr('title');
-                            }
-                        })
-                    };
-                    table.on('select', function (e, dt, type) {
-                        if (type === 'row') {
-                            updateSelectedRows();
-                        }
-                    });
-                    table.on('deselect', function (e, dt, type) {
-                        if (type === 'row') {
-                            updateSelectedRows();
-                        }
-                    });
-                }, 100);
-            })
 
 
             function AlertPrint(Message = null) {
@@ -708,7 +738,6 @@
                 const prefix = (code === '102') ? '797785' : (code === '101' ? '752085' : '797785');
                 return prefix + String(nis).padStart(10, '0');
             };
-            const isOpenPayment = (unitCode) => String(unitCode ?? '').replace(/\D/g, '') === '102';
             const modalEditNova = new bootstrap.Modal(document.getElementById('modal-edit-nova'));
 
             function getContentWidth(pageSize = 'A4', orientation = 'portrait', margins = [30, 30, 30, 30]) {

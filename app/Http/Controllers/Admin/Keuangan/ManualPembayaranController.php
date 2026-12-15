@@ -64,7 +64,7 @@ class ManualPembayaranController extends Controller
                 'name' => 'Nominal Bayar',
                 'columnType' => 'input',
                 'inputType' => 'text',
-                'inputClass' => 'form-control bg-body formattedNumber',
+                'inputClass' => 'form-control bg-body formattedNumber js-nominal-bayar',
                 'inputName' => 'tagihan[nominal_bayar][]',
                 'inputDisabled' => true,
                 'inputPlaceholder' => 'nominal bayar',
