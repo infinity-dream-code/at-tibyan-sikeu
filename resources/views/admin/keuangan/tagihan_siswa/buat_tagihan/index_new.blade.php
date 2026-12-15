@@ -172,8 +172,8 @@
                         <div class="col order-5">
                             <div class="row d-flex align-items-center">
                                 <div class="col-3">
-                                    <label class="form-label" for="nama_tagihan">
-                                        Nama Tagihan
+                                    <label class="form-label required" for="nama_tagihan">
+                                        Tagihan
                                     </label>
                                 </div>
                                 <div class="col">
@@ -183,8 +183,8 @@
                                         @isset($tagihan)
                                             @foreach($tagihan as $item)
                                                 <option
-                                                    value="{{ $item->NamaAkun }}"
-                                                    data-kode-akun="{{ $item->KodeAkun }}">{{ $item->NamaAkun }}</option>
+                                                    value="{{ $item->tagihan }}"
+                                                    data-kode="{{ $item->kode }}">{{ $item->tagihan }}</option>
                                             @endforeach
                                         @else
                                             <option>data kosong</option>
@@ -221,7 +221,10 @@
                 </table>
             </div>
 
-            <div class="card-datatable table-responsive text-nowrap px-5card-siswa">
+            <div class="px-5 pb-2">
+                <h6 class="mb-0">Master Harga</h6>
+            </div>
+            <div class="card-datatable table-responsive text-nowrap px-5 card-siswa">
                 <table class="table table-sm table-bordered table-hover"
                        id="table-post">
                     <thead class="table-light">
@@ -332,68 +335,48 @@
             tablePost.draw();
         }
 
-        function syncNamaTagihanFromAkun(namaAkun) {
-            if (!namaAkun) {
-                return;
+        function handleAjaxFail(xhr, fallbackMessage = 'Gagal memuat data') {
+            if (xhr.status === 422) {
+                errorAlert(fallbackMessage);
+            } else if (xhr.status === 419) {
+                errorAlert('Sesi anda telah habis, Silahkan Login Kembali');
+            } else if (xhr.status === 500) {
+                errorAlert('Tidak dapat terhubung ke server, Silahkan periksa koneksi internet anda');
+            } else if (xhr.status === 403) {
+                errorAlert('Anda tidak memiliki izin untuk mengakses halaman ini');
+            } else if (xhr.status === 404) {
+                errorAlert('Halaman tidak ditemukan');
+            } else {
+                errorAlert('Terjadi kesalahan, silahkan coba memuat ulang halaman');
             }
-            const $select = $('#nama_tagihan');
-            let matched = false;
-            $select.find('option').each(function () {
-                const val = String($(this).val() || '').trim();
-                const text = String($(this).text() || '').trim();
-                if (val === namaAkun || text === namaAkun) {
-                    $select.val(val).trigger('change');
-                    matched = true;
-                    return false;
-                }
-            });
-            if (!matched) {
-                const option = new Option(namaAkun, namaAkun, true, true);
-                $select.append(option).trigger('change');
-            }
-            createPeriode();
         }
 
-
-        async function getSiswa(Angkatan, jenjang, Kelas, siswa = null) {
+        function getSiswa(Angkatan, jenjang, Kelas, siswa = null, siswaOnly = false) {
             let url = '{{route('admin.keuangan.tagihan-siswa.buat-tagihan.get-siswa')}}';
-            let ajaxOptions = {
+            return $.ajax({
                 url: url,
                 type: 'get',
                 datatype: 'json',
                 data: {
                     'angkatan': Angkatan,
                     'jenjang': jenjang,
-                    'kelas': Kelas,
-                    'cari_siswa': siswa
+                    'kelas': Kelas || 'all',
+                    'cari_siswa': siswa,
+                    'siswa_only': siswaOnly ? 1 : 0,
                 },
                 headers: {
                     'X-CSRF-TOKEN': csrfToken,
                 },
-            }
-
-            $.ajax(ajaxOptions).done(function (response) {
-                refreshDataTable(response.data);
+            }).done(function (response) {
+                refreshDataTable(response.data || []);
             }).fail(function (xhr) {
-                if (xhr.status === 422) {
-                    errorAlert('Gagal mendapat data siswa')
-                } else if (xhr.status === 419) {
-                    errorAlert('Sesi anda telah habis, Silahkan Login Kembali')
-                } else if (xhr.status === 500) {
-                    errorAlert('Tidak dapat terhubung ke server, Silahkan periksa koneksi internet anda')
-                } else if (xhr.status === 403) {
-                    errorAlert('Anda tidak memiliki izin untuk mengakses halaman ini')
-                } else if (xhr.status === 404) {
-                    errorAlert('Halaman tidak ditemukan')
-                } else {
-                    errorAlert('Terjadi kesalahan, silahkan coba memuat ulang halaman')
-                }
-            })
+                handleAjaxFail(xhr, 'Gagal mendapat data siswa');
+            });
         }
 
-        async function getMasterHarga(Angkatan, kelas) {
+        function getMasterHarga(Angkatan, kelas) {
             let url = '{{route('admin.keuangan.tagihan-siswa.buat-tagihan.get-master-harga')}}';
-            let ajaxOptions = {
+            return $.ajax({
                 url: url,
                 type: 'get',
                 datatype: 'json',
@@ -404,25 +387,11 @@
                 headers: {
                     'X-CSRF-TOKEN': csrfToken,
                 },
-            }
-
-            $.ajax(ajaxOptions).done(function (response) {
-                refreshDataTableMasterHarga(response.data);
+            }).done(function (response) {
+                refreshDataTableMasterHarga(response.data || []);
             }).fail(function (xhr) {
-                if (xhr.status === 422) {
-                    errorAlert('Gagal mendapat data siswa')
-                } else if (xhr.status === 419) {
-                    errorAlert('Sesi anda telah habis, Silahkan Login Kembali')
-                } else if (xhr.status === 500) {
-                    errorAlert('Tidak dapat terhubung ke server, Silahkan periksa koneksi internet anda')
-                } else if (xhr.status === 403) {
-                    errorAlert('Anda tidak memiliki izin untuk mengakses halaman ini')
-                } else if (xhr.status === 404) {
-                    errorAlert('Halaman tidak ditemukan')
-                } else {
-                    errorAlert('Terjadi kesalahan, silahkan coba memuat ulang halaman')
-                }
-            })
+                handleAjaxFail(xhr, 'Gagal mendapat data Beban Post');
+            });
         }
 
         document.addEventListener("DOMContentLoaded", function () {
@@ -539,7 +508,7 @@
                 ],
                 language: {
                     ...languageData,
-                    emptyTable: "Klik tombol cari"
+                    emptyTable: "Tidak ada Beban Post untuk angkatan/kelas ini. Cek Master Data → Beban Post."
                 },
 
                 paging: true,
@@ -548,7 +517,7 @@
                 lengthChange: false,
                 pageLength: 10,
                 order: [[1, 'desc']],
-                select: {style: 'single'},
+                select: {style: 'multi'},
                 scrollX: true,
             });
 
@@ -593,21 +562,18 @@
                     }
                 });
 
-                let firstNamaAkun = null;
+                let selectedPostCount = 0;
                 selectedTagihanRows.every(function () {
                     let row = this.node();
                     let checkbox = $(row).find('.checkbox-tagihan');
                     let rowData = tablePost.row(row).data();
 
                     if (checkbox.is(':checked')) {
+                        selectedPostCount++;
                         let checkVal = encodeURIComponent(checkbox.val());
                         let nominalInput = $(row).find('.nominal-input');
                         let nominalVal = encodeURIComponent(nominalInput.val());
                         let namaAkun = encodeURIComponent(rowData?.nama_akun || '');
-
-                        if (!firstNamaAkun && rowData?.nama_akun) {
-                            firstNamaAkun = rowData.nama_akun;
-                        }
 
                         data += `&tagihan[${checkVal}][tagihan]=` + checkVal;
                         data += `&tagihan[${checkVal}][nominal]=` + nominalVal;
@@ -615,12 +581,15 @@
                     }
                 });
 
-                if (!$('#nama_tagihan').val() && firstNamaAkun) {
-                    syncNamaTagihanFromAkun(firstNamaAkun);
+                if (!$('#nama_tagihan').val()) {
+                    warningAlert('Pilih Tagihan terlebih dahulu (contoh: BULAN JANUARI)');
+                    return;
                 }
-                if ($('#nama_tagihan').val()) {
-                    data += '&nama_tagihan=' + encodeURIComponent($('#nama_tagihan').val());
+                if (selectedPostCount === 0) {
+                    warningAlert('Centang minimal satu Master Harga / post');
+                    return;
                 }
+                data += '&nama_tagihan=' + encodeURIComponent($('#nama_tagihan').val());
                 if ($('#fungsi').val()) {
                     data += '&fungsi=' + encodeURIComponent($('#fungsi').val());
                 }
@@ -696,17 +665,8 @@
             $(createForm).on('change', '.checkbox-tagihan', function () {
                 let isChecked = $(this).is(':checked');
                 let row = $(this).closest('tr');
-                let rowData = tablePost.row(row).data();
 
-                if (isChecked) {
-                    $('#table-post tbody .checkbox-tagihan').not(this).prop('checked', false);
-                    $('#table-post tbody tr').not(row).find('input.form-control')
-                        .prop('readonly', true).prop('required', false);
-                    if (rowData?.nama_akun) {
-                        syncNamaTagihanFromAkun(rowData.nama_akun);
-                    }
-                }
-
+                // Ikut SIKEU lama: boleh pilih banyak Master Harga (Detail Beban)
                 row.find('input.form-control').prop('readonly', !isChecked);
                 row.find('input.form-control').prop('required', isChecked);
                 if (jenis.val() === 1) {
@@ -715,21 +675,51 @@
                 }
             });
 
-            $(createForm).on('click', '.button_cari_cari', function (e) {
+            $(createForm).on('click', '.button_cari_cari', async function (e) {
                 let angkatan = $('#tahun_angkatan').val();
                 let thn_aka = $('#tahun_pelajaran').val();
                 let kelas = $('#kelas').val();
-                let jenjang = $('#jenjang').val();
-                let cariSiswa = $('#cari_siswa').val()
+                let cariSiswa = String($('#cari_siswa').val() || '').trim();
+
                 refreshDataTable();
                 refreshDataTableMasterHarga();
 
-                if (angkatan && kelas && thn_aka) {
-                    getSiswa(angkatan, jenjang, kelas, cariSiswa)
-                    getMasterHarga(angkatan, kelas)
-                } else {
-                    warningAlert(`Pastikan telah memilih Tahun Pelajaran, Angkatan dan kelas`)
+                if (!angkatan || !thn_aka) {
+                    warningAlert('Pastikan telah memilih Tahun Pelajaran dan Angkatan');
+                    return;
                 }
+
+                // Cari by NIS/Nama: ambil siswa dulu, lalu Beban Post mengikuti kelas siswa.
+                if (cariSiswa) {
+                    try {
+                        const response = await getSiswa(angkatan, null, kelas, cariSiswa, true);
+                        const rows = response?.data || [];
+                        const first = rows[0] || null;
+                        const kelasForPost = first?.CODE03 || kelas;
+
+                        if (first?.CODE03) {
+                            $('#kelas').val(first.CODE03).trigger('change');
+                        }
+
+                        if (!kelasForPost) {
+                            warningAlert('Siswa ditemukan tanpa kelas, atau pilih Kelas terlebih dahulu');
+                            return;
+                        }
+
+                        await getMasterHarga(angkatan, kelasForPost);
+                    } catch (err) {
+                        // error sudah di-handle di getSiswa/getMasterHarga
+                    }
+                    return;
+                }
+
+                if (!kelas) {
+                    warningAlert('Pastikan telah memilih Tahun Pelajaran, Angkatan dan kelas');
+                    return;
+                }
+
+                getSiswa(angkatan, null, kelas, null, false);
+                getMasterHarga(angkatan, kelas);
             });
 
             $(document).on('keypress', '.formattedNumber', function (e) {
