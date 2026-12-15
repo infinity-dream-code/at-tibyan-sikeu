@@ -423,7 +423,7 @@ class ManualPembayaranController extends Controller
                     if (UnitPayment::isClosedPayment($siswa->CODE01 ?? null)) {
                         DB::rollBack();
                         return response()->json([
-                            'message' => "Unit ini Closed Payment (CODE01 101). Tagihan {$item->BILLNM} harus dibayar lunas, tidak bisa dicicil.",
+                            'message' => "Unit ini Closed Payment. Tagihan {$item->BILLNM} harus dibayar lunas, tidak bisa dicicil.",
                         ], 422);
                     }
 
