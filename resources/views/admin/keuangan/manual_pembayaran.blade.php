@@ -421,6 +421,16 @@
                 setTimeout(function () {
                     const table = $(`#${dtOptions.tableId}`).DataTable();
 
+                    const getNominalInput = (rowIndex) => {
+                        const $row = $(table.row(rowIndex).node());
+                        let input = $row.find('input[name="tagihan[nominal_bayar][]"]');
+                        if (!input.length) {
+                            // fallback: kolom terakhir yang berisi input nominal
+                            input = $(table.cell(rowIndex, -1).node()).find('input');
+                        }
+                        return input;
+                    };
+
                     const updateSelectedRows = () => {
                         const selectedIndexes = table.rows({selected: true}).indexes().toArray();
                         const deselectedIndexes = table.rows({selected: false}).indexes().toArray();
@@ -430,10 +440,9 @@
                             $('input[name=total_tagihan]').val(totalTagihan);
                             $('#total_bayar').attr('max', totalTagihan);
                         } else {
-                            $.each(selectedIndexes, function (index, rowIndex, data) {
+                            $.each(selectedIndexes, function (index, rowIndex) {
                                 const selectedData = table.row(rowIndex).data();
-                                const cell = $(table.cell(rowIndex, 9).node());
-                                const input = cell.find('input');
+                                const input = getNominalInput(rowIndex);
                                 totalTagihan += selectedData['BILLAM'];
                                 $('#total_bayar').attr('max', totalTagihan);
                                 $('input[name=total_tagihan]').val(totalTagihan.toLocaleString('id-ID'));
@@ -442,15 +451,15 @@
                                         || selectedData['allow_cicil'] === 1
                                         || selectedData['allow_cicil'] === '1'
                                         || isOpenPayment(selectedData['CODE01']);
+                                    // Nominal bisa diedit untuk 101 & 102; validasi lunas closed tetap di server
                                     input.attr('min', allowCicil ? 0 : selectedData['BILLAM']);
                                     input.val(selectedData['BILLAM'].toLocaleString('id-ID'));
                                     input.attr('max', selectedData['BILLAM']);
-                                    input.attr('disabled', false);
-                                    input.attr('required', true);
-                                    // Closed payment (101): nominal dikunci = lunas
-                                    input.prop('readonly', !allowCicil);
+                                    input.prop('disabled', false).removeAttr('disabled');
+                                    input.prop('readonly', false).removeAttr('readonly');
+                                    input.prop('required', true);
                                     if (!allowCicil) {
-                                        input.attr('title', 'Closed Payment: harus lunas');
+                                        input.attr('title', 'Closed Payment (101): nominal harus sama dengan tagihan (lunas)');
                                     } else {
                                         input.removeAttr('title');
                                     }
@@ -458,13 +467,14 @@
                             })
                         }
 
-                        $.each(deselectedIndexes, function (index, rowIndex,) {
-                            const cell = $(table.cell(rowIndex, 9).node());
-                            const input = cell.find('input');
+                        $.each(deselectedIndexes, function (index, rowIndex) {
+                            const input = getNominalInput(rowIndex);
                             if (input.length) {
                                 input.val('');
-                                input.attr('disabled', true);
-                                input.attr('required', false);
+                                input.prop('disabled', true).attr('disabled', true);
+                                input.prop('readonly', false).removeAttr('readonly');
+                                input.prop('required', false).removeAttr('required');
+                                input.removeAttr('title');
                             }
                         })
                     };
