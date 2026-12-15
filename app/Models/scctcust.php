@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\UnitPayment;
 use Illuminate\Database\Eloquent\Model;
 
 class scctcust extends Model
@@ -16,29 +17,40 @@ class scctcust extends Model
 
     public $incrementing = false;
 
+    /**
+     * VA unit 101 (closed) — prefix 752085.
+     */
     public static function showVAMTS($nis): string
     {
-        return self::formatVA('752086', $nis);
+        return self::formatVA(UnitPayment::VA_CLOSED, $nis);
     }
 
+    /**
+     * VA unit 102 (open) — prefix 797785.
+     */
     public static function showVAMA($nis): string
     {
-        return self::formatVA('797785', $nis);
+        return self::formatVA(UnitPayment::VA_OPEN, $nis);
     }
 
-    public static function showVASpp($nis): string
+    public static function showVASpp($nis, mixed $unitCode = null): string
     {
-        return self::showVAMTS($nis);
+        return self::showVA($nis, $unitCode);
     }
 
-    public static function showVASaku($nis): string
+    public static function showVASaku($nis, mixed $unitCode = null): string
     {
-        return self::formatVA('752086', $nis);
+        return self::showVA($nis, $unitCode);
     }
 
-    public static function showVA($nis): string
+    /**
+     * Generate VA by unit CODE01 (mst_sekolah): 101→752085, 102→797785.
+     */
+    public static function showVA($nis, mixed $unitCode = null): string
     {
-        return self::showVAMA($nis);
+        $prefix = UnitPayment::vaPrefix($unitCode, UnitPayment::VA_OPEN);
+
+        return self::formatVA($prefix, $nis);
     }
 
     public static function formatVA(string $prefix, mixed $nis): string

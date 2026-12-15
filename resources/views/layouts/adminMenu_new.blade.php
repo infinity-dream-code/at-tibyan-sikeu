@@ -110,7 +110,7 @@
                 </li>
                 <li class="menu-item {{ Request::is(['admin/keuangan/manual-pembayaran*']) ? 'active' : '' }}">
                     <a href="{{ route('admin.keuangan.manual-pembayaran.index') }}" class="menu-link">
-                        <div data-i18n="Semua Pembayaran">Semua Pembayaran</div>
+                        <div data-i18n="Manual Pembayaran">Manual Pembayaran</div>
                     </a>
                 </li>
                 <li class="menu-item {{ Request::is(['admin/keuangan/penerimaan-siswa*']) ? 'active open' : '' }}">

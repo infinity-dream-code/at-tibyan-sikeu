@@ -205,6 +205,7 @@ class DataSiswaController extends Controller
             "scctcust.nocust",
             "scctcust.NUM2ND",
             "scctcust.nmcust",
+            "scctcust.CODE01",
             "scctcust.CODE02",
             "scctcust.DESC02",
             "scctcust.DESC03",
@@ -248,10 +249,10 @@ class DataSiswaController extends Controller
                 $row["item_id"] = $item->CUSTID;
                 $row["nis"] = $item->nocust;
                 $row["va_spp"] = ($nis !== '' && $nis !== '-')
-                    ? scctcust::showVASpp($nis)
+                    ? scctcust::showVASpp($nis, $item->CODE01)
                     : '';
                 $row["va_saku"] = ($nis !== '' && $nis !== '-')
-                    ? scctcust::showVASaku($nis)
+                    ? scctcust::showVASaku($nis, $item->CODE01)
                     : '';
                 $row["no_pendaftaran"] = $item->NUM2ND;
                 $row["nama"] = $item->nmcust;

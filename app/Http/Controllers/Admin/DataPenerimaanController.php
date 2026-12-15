@@ -61,6 +61,7 @@ class DataPenerimaanController extends Controller
                 "searchable" => true,
                 "orderable" => true,
                 "exportable" => true,
+                "duplicate" => false,
             ],
             [
                 "data" => "DESC02",
@@ -68,6 +69,7 @@ class DataPenerimaanController extends Controller
                 "searchable" => true,
                 "orderable" => true,
                 "exportable" => true,
+                "duplicate" => false,
             ],
             [
                 "data" => "DESC03",
@@ -75,6 +77,7 @@ class DataPenerimaanController extends Controller
                 "searchable" => true,
                 "orderable" => true,
                 "exportable" => true,
+                "duplicate" => false,
             ],
             [
                 "data" => "BILLNM",
@@ -82,6 +85,7 @@ class DataPenerimaanController extends Controller
                 "searchable" => true,
                 "orderable" => true,
                 "exportable" => true,
+                "duplicate" => false,
             ],
             [
                 "data" => "FUrutan",
@@ -89,7 +93,8 @@ class DataPenerimaanController extends Controller
                 "searchable" => true,
                 "orderable" => true,
                 "exportable" => true,
-                "defaultContent" => "0",  // Tambahkan ini untuk menampilkan 0 jika null
+                "defaultContent" => "0",
+                "duplicate" => false,
             ],
             [
                 "data" => "BILLAM",
@@ -99,14 +104,24 @@ class DataPenerimaanController extends Controller
                 "columnType" => "currency",
                 "className" => "text-end",
                 "exportable" => true,
+                "duplicate" => false,
             ],
             [
                 "data" => "FIDBANK",
-                "name" => "Metode",
-                "columnType" => "custom_code_tagihan",
+                "name" => "Filter Bank",
+                "columnType" => "filter_bank",
                 "searchable" => true,
                 "orderable" => true,
                 "exportable" => true,
+                "duplicate" => false,
+            ],
+            [
+                "data" => "TRANSNO",
+                "name" => "Teller Manual",
+                "searchable" => true,
+                "orderable" => true,
+                "exportable" => true,
+                "duplicate" => false,
             ],
             [
                 "data" => "PAIDDT",
@@ -115,6 +130,7 @@ class DataPenerimaanController extends Controller
                 "searchable" => true,
                 "orderable" => true,
                 "exportable" => true,
+                "duplicate" => false,
             ],
             [
                 "data" => "BTA",
@@ -122,8 +138,8 @@ class DataPenerimaanController extends Controller
                 "searchable" => true,
                 "orderable" => true,
                 "exportable" => true,
+                "duplicate" => false,
             ],
-
         ];
     }
 
@@ -194,11 +210,7 @@ class DataPenerimaanController extends Controller
                 );
             }
 
-            $nova = match (strtolower($siswa->CODE02)) {
-                "mts" => scctcust::showVAMTS($siswa->NOCUST),
-                "ma" => scctcust::showVAMA($siswa->NOCUST),
-                default => "",
-            };
+            $nova = scctcust::showVA($siswa->NOCUST, $siswa->CODE01 ?? $siswa->CODE02);
 
             $pdf = Pdf::loadView("cetak.kartu-siswa", [
                 "tagihans" => $tagihans,
@@ -385,6 +397,8 @@ class DataPenerimaanController extends Controller
             "scctbill.BTA",
             "scctbill.CUSTID",
             "scctbill.FIDBANK",
+            "scctbill.TRANSNO",
+            "scctcust.CODE01",
             "scctcust.CODE02",
             "scctcust.DESC02",
             "scctcust.DESC03",
@@ -420,11 +434,12 @@ class DataPenerimaanController extends Controller
 
         $rowperpage = $rowperpage == "poll" ? $totalRecords : $rowperpage;
 
-        // order by nmcust DESC dan FUrutan DESC
+        // Dikelompokkan per siswa, lalu urutan tagihan
         $records = (clone $query)
             ->reorder()
-            ->orderBy('scctcust.nmcust', 'desc')
-            ->orderBy('scctbill.FUrutan', 'desc')
+            ->orderBy('scctcust.nmcust', 'asc')
+            ->orderBy('scctcust.nocust', 'asc')
+            ->orderByRaw('CAST(COALESCE(scctbill.FUrutan, 0) AS SIGNED) ASC')
             ->select($select)
             ->whereAny($whereAny, "like", "%" . $searchValue . "%")
             ->skip($start)
@@ -432,11 +447,7 @@ class DataPenerimaanController extends Controller
             ->get();
 
         $records = $records->map(function ($item, $index) use ($request) {
-            $item->NOVA = match (strtolower($item->CODE02)) {
-                "mts" => scctcust::showVAMTS($item->nocust),
-                "ma" => scctcust::showVAMA($item->nocust),
-                default => "",
-            };
+            $item->NOVA = scctcust::showVA($item->nocust, $item->CODE01 ?? $item->CODE02);
 
             // Pastikan FUrutan selalu 0 jika null
             if ($item->FUrutan === null) {

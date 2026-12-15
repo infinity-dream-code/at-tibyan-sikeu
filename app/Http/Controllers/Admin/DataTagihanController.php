@@ -621,11 +621,7 @@ class DataTagihanController extends Controller
                 );
             }
 
-            $nova = match (strtolower($siswa["CODE02"])) {
-                "mts" => scctcust::showVAMTS($siswa["NOCUST"]),
-                "ma" => scctcust::showVAMA($siswa["NOCUST"]),
-                default => "",
-            };
+            $nova = scctcust::showVA($siswa["NOCUST"] ?? '', $siswa["CODE01"] ?? $siswa["CODE02"] ?? null);
 
             $pdf = Pdf::loadView("cetak.kartu-siswa", [
                 "tagihans" => $tagihans,
@@ -843,7 +839,12 @@ class DataTagihanController extends Controller
         $totalRecordswithFilter = (clone $query)->count();
 
         $rowperpage = $rowperpage == "poll" ? $totalRecords : $rowperpage;
+        // Dikelompokkan per siswa, lalu urutan tagihan
         $records = (clone $query)
+            ->reorder()
+            ->orderBy('scctcust.nmcust', 'asc')
+            ->orderBy('scctcust.nocust', 'asc')
+            ->orderByRaw('CAST(COALESCE(scctbill.FUrutan, 0) AS SIGNED) ASC')
             ->orderBy($columnName, $columnSortOrder)
             ->select($select)
             ->skip($start)
@@ -851,11 +852,7 @@ class DataTagihanController extends Controller
             ->get();
 
         $records = $records->map(function ($item, $index) use ($request) {
-            $item->NOVA = match (strtolower($item->CODE02)) {
-                "mts" => scctcust::showVAMTS($item->nocust),
-                "ma" => scctcust::showVAMA($item->nocust),
-                default => "",
-            };
+            $item->NOVA = scctcust::showVA($item->nocust, $item->CODE01 ?? $item->CODE02);
 
             $item->item_id = $item['AA'];
             return $item;

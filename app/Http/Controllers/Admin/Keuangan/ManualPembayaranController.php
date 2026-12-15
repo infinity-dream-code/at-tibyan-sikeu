@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Keuangan;
 
 use App\Http\Controllers\Admin\Keuangan\Saldo\SaldoVirtualAccountController;
 use App\Http\Controllers\Controller;
+use App\Support\UnitPayment;
 use App\Models\scctbill;
 use App\Models\scctbill_detail;
 use App\Models\scctcust;
@@ -117,6 +118,7 @@ class ManualPembayaranController extends Controller
                 'scctbill.FIDBANK',
                 'scctbill.FUrutan',
                 'scctcust.CUSTID',
+                'scctcust.CODE01',
                 'scctcust.CODE02',
                 'scctcust.DESC02',
                 'scctcust.DESC03',
@@ -159,11 +161,13 @@ class ManualPembayaranController extends Controller
                     $item->nocust = $item->NOCUST;
                     $item->nmcust = $item->NMCUST;
                     $item->kelas_label = trim(($item->DESC02 ?? '') . ' ' . ($item->DESC03 ?? ''));
+                    $item->allow_cicil = UnitPayment::isOpenPayment($item->CODE01);
+                    $item->payment_type = $item->allow_cicil ? 'open' : 'closed';
                     $nis = $item->NOCUST;
                     if ($nis && $nis !== '-') {
-                        $item->NOVA = scctcust::showVA($nis);
+                        $item->NOVA = scctcust::showVA($nis, $item->CODE01);
                     } elseif ($item->NUM2ND && $item->NUM2ND !== '-') {
-                        $item->NOVA = scctcust::showVA($item->NUM2ND);
+                        $item->NOVA = scctcust::showVA($item->NUM2ND, $item->CODE01);
                     } else {
                         $item->NOVA = '-';
                     }
@@ -226,6 +230,7 @@ class ManualPembayaranController extends Controller
             'scctbill.BTA',
             'scctbill.FIDBANK',
             'scctbill.FUrutan',
+            'scctcust.CODE01',
             'scctcust.CODE02',
             'scctcust.DESC02',
         ]);
@@ -412,6 +417,14 @@ class ManualPembayaranController extends Controller
 //                if ($oldBill < $nominal) return response()->json(['message' => 'Nominal Pembayaran untuk tagihan terlalu besar!'], 422);
 
                 if ($item->BILLAM > $nominal) {
+                    // Unit 101 = closed payment: wajib lunas, tidak boleh cicil
+                    if (UnitPayment::isClosedPayment($siswa->CODE01 ?? null)) {
+                        DB::rollBack();
+                        return response()->json([
+                            'message' => "Unit ini Closed Payment (CODE01 101). Tagihan {$item->BILLNM} harus dibayar lunas, tidak bisa dicicil.",
+                        ], 422);
+                    }
+
                     $detailPost = scctbill_detail::where('CUSTID', $item->CUSTID)
                         ->where('BILLCD', $item->BILLCD)->count();
 
@@ -558,6 +571,7 @@ class ManualPembayaranController extends Controller
             ];
 
             $select = array_merge($whereAny, [
+                'scctcust.CODE01',
                 'scctcust.CODE02',
                 'scctcust.DESC02',
                 'scctcust.DESC03',
@@ -628,11 +642,11 @@ class ManualPembayaranController extends Controller
         ];
 
         $select = array_unique(array_merge($whereAny, [
+            'scctcust.CODE01',
             'scctcust.CODE02',
             'scctcust.DESC02',
             'scctcust.DESC03',
             'scctcust.DESC04',
-
         ]));
 
         $posts = collect((array)data_get($request->all(), 'tagihan.post', []))

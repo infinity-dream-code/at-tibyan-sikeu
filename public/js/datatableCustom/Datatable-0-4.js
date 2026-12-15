@@ -1391,26 +1391,28 @@ async function getDT(options) {
                                 };
                                 break;
                             case 'custom_code_tagihan':
+                            case 'filter_bank':
                                 renderFunc = function (data, type, row) {
+                                    // Filter Bank disederhanakan
                                     const descriptions = {
-                                        '1140000': 'Manual Cash',
-                                        '1140001': 'Manual BMI',
-                                        '1140002': 'Manual SALDO',
-                                        '1140003': 'Transfer Bank Lain',
-                                        '1140004': 'Transfer Bank BNI',
-                                        '1140005': 'Transfer Bank BRI',
-                                        '1200001': 'Loket Manual - Beasiswa',
-                                        '1200002': 'Loket Manual - Potongan',
-                                        '1': 'H2H VA BMI - ATM',
-                                        '2': 'H2H VA BMI - Teller',
-                                        '3': 'H2H VA BMI - IBANK',
-                                        '4': 'H2H VA BMI - EDC',
-                                        '5': 'H2H VA BMI - MOBILE',
-                                        '6': 'ALL BMI',
-                                        null: 'Nomor VA',
-                                        '': 'Nomor VA'
+                                        '1140000': 'Cash',
+                                        '1140001': 'BMI',
+                                        '1140002': 'Saldo',
+                                        '1140003': 'Transfer',
+                                        '1140004': 'BNI',
+                                        '1140005': 'BRI',
+                                        '1200001': 'Beasiswa',
+                                        '1200002': 'Potongan',
+                                        '1': 'ATM',
+                                        '2': 'Teller',
+                                        '3': 'iBank',
+                                        '4': 'EDC',
+                                        '5': 'Mobile',
+                                        '6': 'Android',
+                                        null: 'VA',
+                                        '': 'VA'
                                     };
-                                    return descriptions[data] || data;
+                                    return descriptions[data] || data || '-';
                                 }
                                 break;
                         }

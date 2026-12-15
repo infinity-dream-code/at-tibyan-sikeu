@@ -434,11 +434,7 @@ class PotonganTagihanController extends Controller
         }
 
         $records = $records->map(function ($item) {
-            $item->NOVA = match (strtolower($item->CODE02)) {
-                "mts" => scctcust::showVAMTS($item->nocust),
-                "ma" => scctcust::showVAMA($item->nocust),
-                default => "",
-            };
+            $item->NOVA = scctcust::showVA($item->nocust, $item->CODE01 ?? $item->CODE02);
 
             $billCutQuery = ScctbillCut::select(['ID', 'CUT_DATE', 'BILL_CUT', 'REASON', 'IS_SHOW'])
                 ->where('AA', $item->AA)

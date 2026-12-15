@@ -438,11 +438,22 @@
                                 $('#total_bayar').attr('max', totalTagihan);
                                 $('input[name=total_tagihan]').val(totalTagihan.toLocaleString('id-ID'));
                                 if (input.length) {
-                                    input.attr('min', 0)
-                                    input.val(selectedData['BILLAM'].toLocaleString('id-ID'))
-                                    input.attr('max', selectedData['BILLAM'])
+                                    const allowCicil = selectedData['allow_cicil'] === true
+                                        || selectedData['allow_cicil'] === 1
+                                        || selectedData['allow_cicil'] === '1'
+                                        || isOpenPayment(selectedData['CODE01']);
+                                    input.attr('min', allowCicil ? 0 : selectedData['BILLAM']);
+                                    input.val(selectedData['BILLAM'].toLocaleString('id-ID'));
+                                    input.attr('max', selectedData['BILLAM']);
                                     input.attr('disabled', false);
                                     input.attr('required', true);
+                                    // Closed payment (101): nominal dikunci = lunas
+                                    input.prop('readonly', !allowCicil);
+                                    if (!allowCicil) {
+                                        input.attr('title', 'Closed Payment: harus lunas');
+                                    } else {
+                                        input.removeAttr('title');
+                                    }
                                 }
                             })
                         }
@@ -680,15 +691,14 @@
             const userName = "{{ Auth::user()->name }}";
             const domisili = "{{ config('app.domisili') }}";
             const tanggalSekarang = "{{ \Carbon\Carbon::now()->isoFormat('dddd, D MMMM YYYY') }}";
-            const APP_NOVA = {{ (int) config('app.nova', 797785) }};
-            const showVA = (nis, unit) => {
+            // CODE01 101 = closed VA 752085; CODE01 102 = open VA 797785
+            const showVA = (nis, unitCode) => {
                 if (!nis) return '';
-                const code = String(unit ?? '').trim().toLowerCase();
-                const prefix = (code === '63' || code.includes('ma') || code.includes('daftar'))
-                    ? '797785'
-                    : '752086';
+                const code = String(unitCode ?? '').replace(/\D/g, '');
+                const prefix = (code === '102') ? '797785' : (code === '101' ? '752085' : '797785');
                 return prefix + String(nis).padStart(10, '0');
             };
+            const isOpenPayment = (unitCode) => String(unitCode ?? '').replace(/\D/g, '') === '102';
             const modalEditNova = new bootstrap.Modal(document.getElementById('modal-edit-nova'));
 
             function getContentWidth(pageSize = 'A4', orientation = 'portrait', margins = [30, 30, 30, 30]) {
@@ -910,7 +920,7 @@
                     const ortu = siswa.GENUS ?? siswa.genus ?? '-';
                     const mainTable = [
                         [(nocust ? 'NIS ' : 'No. Pendaftaran'), ': ' + (nocust ? nocust : (siswa.NUM2ND ?? '-')), 'Unit', ': ' + (siswa.CODE02 ?? '-')],
-                        [(nocust ? 'No. VA ' : '-'), ': ' + (nocust ? showVA(nocust, siswa.CODE02) : '-'), 'Kelas', ': ' + (siswa.DESC02 ?? '') + ' ' + (siswa.DESC03 ?? '')],
+                        [(nocust ? 'No. VA ' : '-'), ': ' + (nocust ? showVA(nocust, siswa.CODE01 ?? siswa.CODE02) : '-'), 'Kelas', ': ' + (siswa.DESC02 ?? '') + ' ' + (siswa.DESC03 ?? '')],
                         ['Nama ', ': ' + namaSiswa, 'Orang Tua', ': ' + ortu],
                         ['Metode Bayar', ': ' + metodeLabel, '', ''],
                     ]
@@ -1017,7 +1027,7 @@
                     const ortu = siswa.GENUS ?? siswa.genus ?? '-';
                     const mainTable = [
                         [(nocust ? 'NIS ' : 'No. Pendaftaran'), ': ' + (nocust ? nocust : (siswa.NUM2ND ?? '-')), 'Unit', ': ' + (siswa.CODE02 ?? '-')],
-                        [(nocust ? 'No. VA ' : '-'), ': ' + (nocust ? showVA(nocust, siswa.CODE02) : '-'), 'Kelas', ': ' + (siswa.DESC02 ?? '') + ' ' + (siswa.DESC03 ?? '')],
+                        [(nocust ? 'No. VA ' : '-'), ': ' + (nocust ? showVA(nocust, siswa.CODE01 ?? siswa.CODE02) : '-'), 'Kelas', ': ' + (siswa.DESC02 ?? '') + ' ' + (siswa.DESC03 ?? '')],
                         ['Nama ', ': ' + (siswa.NMCUST ?? '-'), 'Orang Tua', ': ' + ortu],
                         ['', '', '', ''],
                     ]
@@ -1104,14 +1114,16 @@
                 const nis = String(btn.data('nis') || '').trim();
                 $('#edit_nova_nis').val(nis);
                 const selected = $('#siswa').select2('data')[0];
-                const unit = selected?.CODE02 ?? selected?.code02 ?? '';
+                const tableUnit = $(`#${dtOptions.tableId}`).DataTable()?.row(0)?.data()?.CODE01;
+                const unit = selected?.CODE01 ?? selected?.code01 ?? tableUnit ?? selected?.CODE02 ?? '';
                 $('#edit_nova_preview').val(nis ? showVA(nis, unit) : '');
                 modalEditNova.show();
             });
 
             $('#edit_nova_nis').on('input', function () {
                 const selected = $('#siswa').select2('data')[0];
-                const unit = selected?.CODE02 ?? selected?.code02 ?? '';
+                const tableUnit = $(`#${dtOptions.tableId}`).DataTable()?.row(0)?.data()?.CODE01;
+                const unit = selected?.CODE01 ?? selected?.code01 ?? tableUnit ?? selected?.CODE02 ?? '';
                 const nis = $(this).val().trim();
                 $('#edit_nova_preview').val(nis ? showVA(nis, unit) : '');
             });

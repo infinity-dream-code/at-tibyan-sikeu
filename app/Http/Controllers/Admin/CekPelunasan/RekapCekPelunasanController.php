@@ -353,11 +353,7 @@ class RekapCekPelunasanController extends Controller
             ->get();
 
         $records = $records->map(function ($item, $index) use ($request) {
-            $item->NOVA = match (strtolower($item->CODE02 ?? '')) {
-                "mts" => scctcust::showVAMTS($item->nocust ?? ''),
-                "ma" => scctcust::showVAMA($item->nocust ?? ''),
-                default => "",
-            };
+            $item->NOVA = scctcust::showVA($item->nocust ?? '', $item->CODE01 ?? $item->CODE02 ?? null);
 
             $item->item_id = $item["CUSTID"];
 
@@ -421,11 +417,7 @@ class RekapCekPelunasanController extends Controller
             $totalTerbayar = $tagihans->where('PAIDST', 1)->sum('BILLAM');
             $sisaTagihan = $totalTagihan - $totalTerbayar;
 
-            $nova = match (strtolower($siswa->CODE02 ?? '')) {
-                'mts' => scctcust::showVAMTS($siswa->NOCUST ?? ''),
-                'ma' => scctcust::showVAMA($siswa->NOCUST ?? ''),
-                default => '',
-            };
+            $nova = scctcust::showVA($siswa->NOCUST ?? '', $siswa->CODE01 ?? $siswa->CODE02 ?? null);
 
             $pdf = Pdf::loadView('cetak.kartu-siswa-rekap-cek', [
                 'siswa' => $siswa,

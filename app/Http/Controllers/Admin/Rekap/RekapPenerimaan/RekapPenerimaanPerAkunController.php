@@ -348,11 +348,7 @@ class RekapPenerimaanPerAkunController extends Controller
                 ->get();
 
             $records = $records->map(function ($item, $index) use ($request) {
-                $item->NOVA = match (strtolower($item->CODE02)) {
-                    "mts" => scctcust::showVAMTS($item->nocust),
-                    "ma" => scctcust::showVAMA($item->nocust),
-                    default => "",
-                };
+                $item->NOVA = scctcust::showVA($item->nocust, $item->CODE01 ?? $item->CODE02);
 
                 $item->item_id = $item["AA"];
 
