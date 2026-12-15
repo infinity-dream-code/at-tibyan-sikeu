@@ -382,7 +382,7 @@
                 datatype: 'json',
                 data: {
                     'thn_aka': Angkatan,
-                    'kelas': kelas,
+                    'kelas': kelas || 'all',
                 },
                 headers: {
                     'X-CSRF-TOKEN': csrfToken,
@@ -689,21 +689,16 @@
                     return;
                 }
 
-                // Cari by NIS/Nama: ambil siswa dulu, lalu Beban Post mengikuti kelas siswa.
+                // Cari by NIS/Nama: ambil siswa dulu, lalu Beban Post mengikuti kelas siswa (jika ada).
                 if (cariSiswa) {
                     try {
                         const response = await getSiswa(angkatan, null, kelas, cariSiswa, true);
                         const rows = response?.data || [];
                         const first = rows[0] || null;
-                        const kelasForPost = first?.CODE03 || kelas;
+                        const kelasForPost = first?.CODE03 || kelas || null;
 
                         if (first?.CODE03) {
                             $('#kelas').val(first.CODE03).trigger('change');
-                        }
-
-                        if (!kelasForPost) {
-                            warningAlert('Siswa ditemukan tanpa kelas, atau pilih Kelas terlebih dahulu');
-                            return;
                         }
 
                         await getMasterHarga(angkatan, kelasForPost);
@@ -713,13 +708,8 @@
                     return;
                 }
 
-                if (!kelas) {
-                    warningAlert('Pastikan telah memilih Tahun Pelajaran, Angkatan dan kelas');
-                    return;
-                }
-
-                getSiswa(angkatan, null, kelas, null, false);
-                getMasterHarga(angkatan, kelas);
+                getSiswa(angkatan, null, kelas || 'all', null, false);
+                getMasterHarga(angkatan, kelas || null);
             });
 
             $(document).on('keypress', '.formattedNumber', function (e) {

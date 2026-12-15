@@ -266,7 +266,7 @@ class BuatTagihanController extends Controller
         $request->validate([
             'tahun_pelajaran' => ['required', 'regex:/^\d{4}\/\d{4}(?:\s*-\s*(GANJIL|GENAP))?$/'],
             'tahun_angkatan' => ['required', 'regex:/^\d{4}\/\d{4}(?:\s*-\s*(GANJIL|GENAP))?$/'],
-            'kelas' => ['required'],
+            'kelas' => ['nullable'],
             'siswa' => ['required', 'array', 'min:1'],
             'fungsi' => ['required', 'regex:/^\d{6}$/'],
             'nama_tagihan' => ['required', 'string'],
@@ -290,6 +290,9 @@ class BuatTagihanController extends Controller
 
         $tahun_pelajaran = $request->input('tahun_pelajaran');
         $kelas = $request->input('kelas');
+        if ($kelas === null || $kelas === '' || $kelas === 'all') {
+            $kelas = null;
+        }
         $kodeAkunList = collect($request->input('tagihan', []))
             ->pluck('tagihan')
             ->filter()
